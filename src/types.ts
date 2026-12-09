@@ -275,7 +275,7 @@ export interface Task {
 export type GstStatus = 'to_begin' | 'data_pending' | 'in_progress' | 'filed' | 'nil' | 'na'
 
 /** What the client sent for the month. Bills go into Tally, Tally out to Excel, Excel to JSON for the offline tool. */
-export type GstDataType = 'bills' | 'tally' | 'excel' | 'json'
+export type GstDataType = 'bills' | 'tally' | 'excel' | 'json' | 'nil'
 
 export interface GstFiling {
   id: string
@@ -292,6 +292,8 @@ export interface GstFiling {
   prevBalance: number
   fee: number
   received: number
+  /** Ticked once the fee has come in. Anyone can tick it; only people who may see fees see the amounts. */
+  feeReceived?: boolean
   remark: string
 }
 
@@ -312,6 +314,8 @@ export interface TdsFiling {
   /** Billed for the year's TDS work so far, and what has come in against it. */
   fee: number
   received: number
+  /** Ticked once the fee has come in. Anyone can tick it; only people who may see fees see the amounts. */
+  feeReceived?: boolean
   remark: string
 }
 
@@ -325,6 +329,8 @@ export interface ItFiling {
   assigneeId: string
   fee: number
   received: number
+  /** Ticked once the fee has come in. Anyone can tick it; only people who may see fees see the amounts. */
+  feeReceived?: boolean
   remark: string
   /** Stamped when the status moves to filed or completed. */
   doneOn?: string
@@ -342,6 +348,8 @@ export interface AuditFiling {
   dueDate: string
   fee: number
   received: number
+  /** Ticked once the fee has come in. Anyone can tick it; only people who may see fees see the amounts. */
+  feeReceived?: boolean
   remark: string
   doneOn?: string
 }
@@ -374,6 +382,8 @@ export interface ServiceJob {
   assigneeId: string
   fee: number
   received: number
+  /** Ticked once the fee has come in. Anyone can tick it; only people who may see fees see the amounts. */
+  feeReceived?: boolean
   remark: string
   doneOn?: string
 }

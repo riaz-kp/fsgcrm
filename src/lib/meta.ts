@@ -155,6 +155,7 @@ export const GST_DATA_TYPES: Array<{ value: GstDataType; label: string }> = [
   { value: 'tally', label: 'Tally backup' },
   { value: 'excel', label: 'Excel file' },
   { value: 'json', label: 'JSON file' },
+  { value: 'nil', label: 'Nil' },
 ]
 
 export const SIMPLE_STATUS: Meta<SimpleStatus> = {

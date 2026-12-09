@@ -673,7 +673,7 @@ function GstTracker() {
         <NoMatch onClear={clear} />
       ) : (
         <TableShell
-          minWidth={fees ? 1180 : 900}
+          minWidth={fees ? 1270 : 990}
           head={
             <>
               <Th>Client</Th>
@@ -682,6 +682,7 @@ function GstTracker() {
               <Th>GSTR-1</Th>
               <Th>GSTR-3B</Th>
               <Th>Assigned</Th>
+              <Th align="center">Fee received</Th>
               {fees && (
                 <>
                   <Th align="right">Fee</Th>
@@ -694,7 +695,7 @@ function GstTracker() {
           }
           foot={
             fees && <Totals
-              lead={6}
+              lead={7}
               trail={2}
               balanceColumn
               count={rows.length}
@@ -752,6 +753,11 @@ function GstTracker() {
                 <Td label="Assigned">
                   <AssigneeSelect value={g.assigneeId} onChange={(assigneeId) => updateGst(g.id, { assigneeId })} />
                 </Td>
+                <Td label="Fee received">
+                  <span className="flex justify-center">
+                    <Tick checked={!!g.feeReceived} onChange={(feeReceived) => updateGst(g.id, { feeReceived })} label="Fee received" />
+                  </span>
+                </Td>
                 {fees && (
                   <>
                     <Td label="Fee" className="tnum text-right whitespace-nowrap text-ink-600">
@@ -759,7 +765,7 @@ function GstTracker() {
                       {g.prevBalance > 0 && <p className="text-xs text-amber-700">+{inr(g.prevBalance)} old</p>}
                     </Td>
                     <Td label="Received" className="text-right">
-                      <Money value={g.received} onChange={(received) => updateGst(g.id, { received })} label="Fee received" />
+                      <Money value={g.received} onChange={(received) => updateGst(g.id, { received })} label="Amount received" />
                     </Td>
                     <Td label="Balance" className={cn('tnum text-right font-bold', bal > 0 ? 'text-amber-700' : 'text-ink-400')}>{bal > 0 ? inr(bal) : '—'}</Td>
                   </>
@@ -773,7 +779,7 @@ function GstTracker() {
         </TableShell>
       )}
       <Footer shown={rows.length} total={all.length} dirty={dirty} onClear={clear} onExport={() => downloadSheets(`FSG GST ${periodLabel(period)}`, [gstSheet(x, rows)])}>
-        Data in, statuses{fees && ', fees received'} and remarks save as you change them. Marking the data in moves a return waiting for it to To begin. The WhatsApp button beside Mark in reminds the client to send it.
+        Data in, statuses, fee received{fees && ' amounts'} and remarks save as you change them. Marking the data in moves a return waiting for it to To begin. The WhatsApp button beside Mark in reminds the client to send it.
       </Footer>
       {reminding && <DataReminders rows={reminding} onClose={() => setReminding(undefined)} />}
     </Card>
@@ -912,7 +918,7 @@ function TdsTracker() {
         <NoMatch onClear={clear} />
       ) : (
         <TableShell
-          minWidth={(quarter ? 860 : 1100) + (fees ? 140 : 0)}
+          minWidth={(quarter ? 950 : 1190) + (fees ? 140 : 0)}
           head={
             <>
               <Th>Client</Th>
@@ -922,6 +928,7 @@ function TdsTracker() {
                 <Th key={q}>Q{q + 1} return</Th>
               ))}
               <Th>Assigned</Th>
+              <Th align="center">Fee received</Th>
               {fees && (
                 <>
                   <Th align="right">Fee</Th>
@@ -933,7 +940,7 @@ function TdsTracker() {
           }
           foot={
             fees && <Totals
-              lead={shownQuarters.length + 4}
+              lead={shownQuarters.length + 5}
               trail={1}
               count={rows.length}
               fee={rows.reduce((s, t) => s + t.fee, 0)}
@@ -983,11 +990,16 @@ function TdsTracker() {
                 <Td label="Assigned">
                   <AssigneeSelect value={t.assigneeId} onChange={(assigneeId) => updateTds(t.id, { assigneeId })} />
                 </Td>
+                <Td label="Fee received">
+                  <span className="flex justify-center">
+                    <Tick checked={!!t.feeReceived} onChange={(feeReceived) => updateTds(t.id, { feeReceived })} label="Fee received" />
+                  </span>
+                </Td>
                 {fees && (
                   <>
                     <Td label="Fee" className="tnum text-right text-ink-600">{t.fee ? inr(t.fee) : '—'}</Td>
                     <Td label="Received" className="text-right">
-                      <Money value={t.received} onChange={(received) => updateTds(t.id, { received })} label="Fee received" />
+                      <Money value={t.received} onChange={(received) => updateTds(t.id, { received })} label="Amount received" />
                     </Td>
                   </>
                 )}
@@ -1105,7 +1117,7 @@ function ItTracker() {
         <NoMatch onClear={clear} />
       ) : (
         <TableShell
-          minWidth={fees ? 1140 : 900}
+          minWidth={fees ? 1230 : 990}
           head={
             <>
               <Th>Client</Th>
@@ -1114,6 +1126,7 @@ function ItTracker() {
               <Th>Data in</Th>
               <Th>Status</Th>
               <Th>Assigned</Th>
+              <Th align="center">Fee received</Th>
               {fees && (
                 <>
                   <Th align="right">Fee</Th>
@@ -1123,7 +1136,7 @@ function ItTracker() {
               <Th>Remark</Th>
             </>
           }
-          foot={fees && <Totals lead={6} trail={1} count={rows.length} fee={rows.reduce((s, r) => s + r.fee, 0)} received={rows.reduce((s, r) => s + r.received, 0)} balance={feeBalance} />}
+          foot={fees && <Totals lead={7} trail={1} count={rows.length} fee={rows.reduce((s, r) => s + r.fee, 0)} received={rows.reduce((s, r) => s + r.received, 0)} balance={feeBalance} />}
         >
           {rows.map((r) => {
             const c = clients.get(r.clientId)
@@ -1147,11 +1160,16 @@ function ItTracker() {
                 <Td label="Assigned">
                   <AssigneeSelect value={r.assigneeId} onChange={(assigneeId) => updateIt(r.id, { assigneeId })} />
                 </Td>
+                <Td label="Fee received">
+                  <span className="flex justify-center">
+                    <Tick checked={!!r.feeReceived} onChange={(feeReceived) => updateIt(r.id, { feeReceived })} label="Fee received" />
+                  </span>
+                </Td>
                 {fees && (
                   <>
                     <Td label="Fee" className="tnum text-right text-ink-600">{inr(r.fee)}</Td>
                     <Td label="Received" className="text-right">
-                      <Money value={r.received} onChange={(received) => updateIt(r.id, { received })} label="Fee received" />
+                      <Money value={r.received} onChange={(received) => updateIt(r.id, { received })} label="Amount received" />
                     </Td>
                   </>
                 )}
@@ -1264,7 +1282,7 @@ function AuditTracker() {
         <NoMatch onClear={clear} />
       ) : (
         <TableShell
-          minWidth={fees ? 1180 : 960}
+          minWidth={fees ? 1270 : 1050}
           head={
             <>
               <Th>Client</Th>
@@ -1274,6 +1292,7 @@ function AuditTracker() {
               <Th align="center">Reconciled</Th>
               <Th>Status</Th>
               <Th>Assigned</Th>
+              <Th align="center">Fee received</Th>
               {fees && (
                 <>
                   <Th align="right">Fee</Th>
@@ -1283,7 +1302,7 @@ function AuditTracker() {
               <Th>Remark</Th>
             </>
           }
-          foot={fees && <Totals lead={7} trail={1} count={rows.length} fee={rows.reduce((s, a) => s + a.fee, 0)} received={rows.reduce((s, a) => s + a.received, 0)} balance={feeBalance} />}
+          foot={fees && <Totals lead={8} trail={1} count={rows.length} fee={rows.reduce((s, a) => s + a.fee, 0)} received={rows.reduce((s, a) => s + a.received, 0)} balance={feeBalance} />}
         >
           {rows.map((a) => {
             const c = clients.get(a.clientId)
@@ -1313,11 +1332,16 @@ function AuditTracker() {
                 <Td label="Assigned">
                   <AssigneeSelect value={a.assigneeId} onChange={(assigneeId) => updateAudit(a.id, { assigneeId })} />
                 </Td>
+                <Td label="Fee received">
+                  <span className="flex justify-center">
+                    <Tick checked={!!a.feeReceived} onChange={(feeReceived) => updateAudit(a.id, { feeReceived })} label="Fee received" />
+                  </span>
+                </Td>
                 {fees && (
                   <>
                     <Td label="Fee" className="tnum text-right text-ink-600">{inr(a.fee)}</Td>
                     <Td label="Received" className="text-right">
-                      <Money value={a.received} onChange={(received) => updateAudit(a.id, { received })} label="Fee received" />
+                      <Money value={a.received} onChange={(received) => updateAudit(a.id, { received })} label="Amount received" />
                     </Td>
                   </>
                 )}
@@ -1526,7 +1550,7 @@ function ServiceTracker() {
         )
       ) : (
         <TableShell
-          minWidth={fees ? 1140 : 920}
+          minWidth={fees ? 1230 : 1010}
           head={
             <>
               <Th>Party</Th>
@@ -1535,6 +1559,7 @@ function ServiceTracker() {
               <Th>Data in</Th>
               <Th>Status</Th>
               <Th>Assigned</Th>
+              <Th align="center">Fee received</Th>
               {fees && (
                 <>
                   <Th align="right">Fee</Th>
@@ -1544,7 +1569,7 @@ function ServiceTracker() {
               <Th>Remark</Th>
             </>
           }
-          foot={fees && <Totals lead={6} trail={1} count={rows.length} fee={rows.reduce((sum, s) => sum + s.fee, 0)} received={rows.reduce((sum, s) => sum + s.received, 0)} balance={feeBalance} />}
+          foot={fees && <Totals lead={7} trail={1} count={rows.length} fee={rows.reduce((sum, s) => sum + s.fee, 0)} received={rows.reduce((sum, s) => sum + s.received, 0)} balance={feeBalance} />}
         >
           {rows.map((s) => (
             <tr key={s.id}>
@@ -1575,6 +1600,11 @@ function ServiceTracker() {
               <Td label="Assigned">
                 <AssigneeSelect value={s.assigneeId} onChange={(assigneeId) => updateService(s.id, { assigneeId })} />
               </Td>
+              <Td label="Fee received">
+                <span className="flex justify-center">
+                  <Tick checked={!!s.feeReceived} onChange={(feeReceived) => updateService(s.id, { feeReceived })} label="Fee received" />
+                </span>
+              </Td>
               {fees && (
                 <>
                   {/* Editable here, since a job added by someone who cannot see fees comes in at nothing. */}
@@ -1582,7 +1612,7 @@ function ServiceTracker() {
                     <Money value={s.fee} onChange={(fee) => updateService(s.id, { fee })} label="Fee" />
                   </Td>
                   <Td label="Received" className="text-right">
-                    <Money value={s.received} onChange={(received) => updateService(s.id, { received })} label="Fee received" />
+                    <Money value={s.received} onChange={(received) => updateService(s.id, { received })} label="Amount received" />
                   </Td>
                 </>
               )}

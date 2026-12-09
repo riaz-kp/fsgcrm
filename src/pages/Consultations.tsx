@@ -14,6 +14,8 @@ const MODE_ICON: Record<ConsultMode, ReactNode> = {
   Video: <Video size={13} />,
 }
 
+const LENGTHS = [15, 30, 45, 60, 90]
+
 function ConsultForm({ c, onClose }: { c?: Consultation; onClose: () => void }) {
   const addConsultation = useStore((s) => s.addConsultation)
   const updateConsultation = useStore((s) => s.updateConsultation)
@@ -36,8 +38,10 @@ function ConsultForm({ c, onClose }: { c?: Consultation; onClose: () => void }) 
     alarm: c ? (c.alarm === undefined ? '' : String(c.alarm)) : '15',
   })
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }))
+  // Anything other than the usual lengths is typed in.
+  const [custom, setCustom] = useState(() => !LENGTHS.includes(f.durationMin))
   const withName = f.clientId ? (clients.find((x) => x.id === f.clientId)?.name ?? '') : f.withName.trim()
-  const valid = withName && f.date && f.time && f.topic.trim() && f.attendees.length > 0
+  const valid = withName && f.date && f.time && f.topic.trim() && f.attendees.length > 0 && f.durationMin > 0
   const toggle = (id: string) => set('attendees', f.attendees.includes(id) ? f.attendees.filter((x) => x !== id) : [...f.attendees, id])
 
   const save = () => {
@@ -122,14 +126,38 @@ function ConsultForm({ c, onClose }: { c?: Consultation; onClose: () => void }) 
         <Field label="Time">
           <Input type="time" value={f.time} onChange={(e) => set('time', e.target.value)} step={300} />
         </Field>
-        <Field label="Length">
-          <Select value={f.durationMin} onChange={(e) => set('durationMin', Number(e.target.value))}>
-            {[15, 30, 45, 60, 90].map((m) => (
-              <option key={m} value={m}>
-                {m} minutes
-              </option>
-            ))}
-          </Select>
+        <Field label="Length" hint={custom ? 'in minutes' : undefined}>
+          <div className="flex gap-2">
+            <Select
+              value={custom ? 'custom' : f.durationMin}
+              onChange={(e) => {
+                if (e.target.value === 'custom') setCustom(true)
+                else {
+                  setCustom(false)
+                  set('durationMin', Number(e.target.value))
+                }
+              }}
+            >
+              {LENGTHS.map((m) => (
+                <option key={m} value={m}>
+                  {m} minutes
+                </option>
+              ))}
+              <option value="custom">Custom…</option>
+            </Select>
+            {custom && (
+              <Input
+                type="number"
+                min={5}
+                max={600}
+                step={5}
+                value={f.durationMin || ''}
+                onChange={(e) => set('durationMin', Math.max(0, Math.round(Number(e.target.value) || 0)))}
+                aria-label="Length in minutes"
+                className="w-24 shrink-0"
+              />
+            )}
+          </div>
         </Field>
         <Field label="How">
           <Select value={f.mode} onChange={(e) => set('mode', e.target.value as ConsultMode)}>

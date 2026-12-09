@@ -62,6 +62,7 @@ const FIELD: Record<string, string> = {
   prevBalance: 'Old balance',
   fee: 'Fee',
   received: 'Received',
+  feeReceived: 'Fee received',
   remark: 'Remark',
   fy: 'FY',
   ay: 'AY',

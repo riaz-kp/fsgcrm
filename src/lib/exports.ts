@@ -42,9 +42,11 @@ export type ExportContext = ReturnType<typeof useExportContext>
 const money = <T,>(header: string, value: (r: T) => number): Column<T> => ({ header, type: 'money', value })
 
 /** Fee, received and balance, for those allowed to see fees. */
-function feeColumns<T extends { fee: number; received: number }>(x: ExportContext, prev?: (r: T) => number): Column<T>[] {
-  if (!x.fees) return []
+function feeColumns<T extends { fee: number; received: number; feeReceived?: boolean }>(x: ExportContext, prev?: (r: T) => number): Column<T>[] {
+  const ticked: Column<T> = { header: 'Fee received', value: (r) => (r.feeReceived ? 'Yes' : 'No') }
+  if (!x.fees) return [ticked]
   return [
+    ticked,
     ...(prev ? [money<T>('Previous balance', prev)] : []),
     money<T>('Fee', (r) => r.fee),
     money<T>('Received', (r) => r.received),
