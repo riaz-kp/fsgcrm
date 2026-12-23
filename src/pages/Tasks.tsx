@@ -1,22 +1,34 @@
-import { ArrowRightLeft, CheckCircle2, ListTodo, Pencil, Plus, RotateCcw, Search, Send, Trash2, Undo2, X } from 'lucide-react'
+import { ArrowRightLeft, CheckCircle2, ListTodo, Pause, Pencil, Play, Plus, RotateCcw, Search, Send, Trash2, Undo2, X } from 'lucide-react'
 import { useMemo, useState, type DragEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Due, RecurringTag } from '../components/bits'
 import { Avatar, Badge, Button, Card, Drawer, Empty, Field, IconButton, Input, Modal, PageHeader, Person, Progress, Segmented, Select, StatusSelect, Td, Textarea, Th, TONE_BAR } from '../components/ui'
-import { addDays, cn, daysUntil, fmtDate, todayISO } from '../lib/format'
+import { DUE_SPANS, dueMatches, readDueFilter, spanLabel, type DateRange, type DueFilter } from '../lib/duePeriod'
+import { addDays, cn, fmtDate, todayISO } from '../lib/format'
 import { DEPARTMENTS, PRIORITIES, PRIORITY_ORDER, TASK_STATUS, TASK_STATUS_ORDER, options } from '../lib/meta'
+import { isLate, isOpen, isRunning } from '../lib/taskStatus'
 import { can, pickable, useCurrentUser, useLookup, useStore, useVisibleTasks } from '../store'
 import type { Department, Priority, Recurrence, Task, TaskStatus } from '../types'
 
 function progressTone(t: Task) {
-  return t.status === 'completed' ? 'green' : daysUntil(t.dueDate) < 0 ? 'red' : t.status === 'in_review' ? 'amber' : 'blue'
+  return t.status === 'completed' ? 'green' : !isRunning(t) ? 'neutral' : isLate(t) ? 'red' : t.status === 'in_review' ? 'amber' : 'blue'
 }
 
-/** Heads move a task anywhere. Its assignee takes it as far as "awaiting approval"; a head takes it on from there. */
+/** Heads move a task anywhere. Its assignee starts it, puts it on hold and takes it as far as "awaiting approval"; approving, cancelling and reopening are a head's. */
 function canMove(t: Task, to: TaskStatus, who: { head: boolean; mine: boolean }) {
   if (t.status === to) return false
   if (who.head) return true
-  return who.mine && (t.status === 'to_begin' || t.status === 'in_progress') && to !== 'completed'
+  return who.mine && isOpen(t) && t.status !== 'in_review' && isOpen({ status: to })
+}
+
+/** The remark a change of status leaves when the person moving it doesn't write one. */
+function moveRemark(from: TaskStatus, to: TaskStatus) {
+  if (to === 'in_review') return 'Submitted for approval.'
+  if (to === 'on_hold') return 'Put on hold.'
+  if (to === 'cancelled') return 'Cancelled.'
+  if (from === 'cancelled') return 'Reopened.'
+  if (from === 'in_review') return to === 'completed' ? 'Approved.' : 'Sent back for changes.'
+  return from === 'on_hold' && to !== 'completed' ? 'Taken off hold.' : ''
 }
 
 /** Change a task's status from the board or the drawer: progress follows, and the remark the buttons leave is left here too. */
@@ -24,11 +36,11 @@ function useMoveTask() {
   const updateTask = useStore((s) => s.updateTask)
   const addTaskRemark = useStore((s) => s.addTaskRemark)
   return (t: Task, to: TaskStatus, text?: string) => {
-    const back = t.status === 'in_review' || t.status === 'completed'
-    const progress = to === 'to_begin' ? 0 : to === 'in_progress' ? (back ? Math.min(t.progress, 80) : t.progress) : 100
-    const remark =
-      text?.trim() ||
-      (to === 'in_review' ? 'Submitted for approval.' : t.status !== 'in_review' ? '' : to === 'completed' ? 'Approved.' : 'Sent back for changes.')
+    // Coming back from being finished or called off, there is something left to do. A cancelled task keeps the progress it had.
+    const back = t.status === 'in_review' || !isOpen(t)
+    const progress =
+      to === 'to_begin' ? 0 : to === 'in_review' || to === 'completed' ? 100 : to !== 'cancelled' && back ? Math.min(t.progress, 80) : t.progress
+    const remark = text?.trim() || moveRemark(t.status, to)
     if (remark) addTaskRemark(t.id, remark)
     updateTask(t.id, { status: to, progress })
   }
@@ -94,7 +106,7 @@ function ReassignForm({ tasks, onClose }: { tasks: Task[]; onClose: () => void }
               <li key={t.id} className="flex items-center justify-between gap-3 px-1">
                 <span className="truncate font-semibold text-ink-800">{t.title}</span>
                 <span className="shrink-0 text-xs">
-                  <Due date={t.dueDate} compact />
+                  <Due date={t.dueDate} done={!isRunning(t)} compact />
                 </span>
               </li>
             ))}
@@ -254,7 +266,7 @@ function DeleteTask({ task, onClose, onDeleted }: { task: Task; onClose: () => v
       <p className="text-sm text-ink-700">
         It goes from {emp(task.assigneeId)?.name ?? 'the assignee'}'s list and from the client's work history
         {remarks > 0 && `, with its ${remarks} remark${remarks === 1 ? '' : 's'}`}
-. This cannot be undone. To keep a record of the work, mark it completed instead.
+. This cannot be undone. To keep a record of it, mark it completed or cancelled instead.
       </p>
     </Modal>
   )
@@ -265,7 +277,7 @@ function TaskDrawer({ task, onClose }: { task: Task; onClose: () => void }) {
   // Whoever may assign work (the heads, unless Settings says otherwise) also approves it.
   const head = can(me, 'assign_tasks')
   const mine = task.assigneeId === me.id
-  const canWork = (mine || head) && task.status !== 'completed'
+  const canWork = (mine || head) && isRunning(task) && task.status !== 'in_review'
   const updateTask = useStore((s) => s.updateTask)
   const addTaskRemark = useStore((s) => s.addTaskRemark)
   const moveTask = useMoveTask()
@@ -300,13 +312,15 @@ function TaskDrawer({ task, onClose }: { task: Task; onClose: () => void }) {
     remark()
     updateTask(task.id, { status: 'completed', progress: 100 })
   }
-  const reopen = () => updateTask(task.id, { status: 'in_progress', progress: Math.min(task.progress, 80) })
   // The same moves the board allows by dragging; a remark typed below goes with the change.
   const statuses = options(TASK_STATUS).filter((o) => o.value === task.status || canMove(task, o.value, { head, mine }))
   const move = (to: TaskStatus) => {
     moveTask(task, to, text)
     setText('')
   }
+  const reopen = () => move('in_progress')
+  // Back to where it was: work not started yet goes back to "To begin".
+  const resume = () => move(task.progress > 0 ? 'in_progress' : 'to_begin')
 
   return (
     <Drawer onClose={onClose} label={task.title}>
@@ -363,7 +377,7 @@ function TaskDrawer({ task, onClose }: { task: Task; onClose: () => void }) {
             <dd className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1">
               <Person emp={emp(task.assigneeId)} />
               {emp(task.assigneeId)?.active === false && <Badge>Inactive</Badge>}
-              {head && task.status !== 'completed' && (
+              {head && isOpen(task) && (
                 <Button size="sm" variant="ghost" icon={<ArrowRightLeft size={14} />} onClick={() => setReassigning(true)} className="-ml-1 text-brand-700">
                   Reassign
                 </Button>
@@ -379,10 +393,10 @@ function TaskDrawer({ task, onClose }: { task: Task; onClose: () => void }) {
           <div>
             <dt className="mb-1 text-xs text-ink-500">Due</dt>
             <dd>
-              {head && task.status !== 'completed' ? (
+              {head && isOpen(task) ? (
                 <Input type="date" value={task.dueDate} onChange={(e) => e.target.value && updateTask(task.id, { dueDate: e.target.value })} small aria-label="Due date" />
               ) : (
-                <Due date={task.dueDate} done={task.status === 'completed'} />
+                <Due date={task.dueDate} done={!isRunning(task)} />
               )}
             </dd>
           </div>
@@ -393,7 +407,7 @@ function TaskDrawer({ task, onClose }: { task: Task; onClose: () => void }) {
             <h3 className="text-[13px] font-bold text-ink-900">Progress</h3>
             <span className="tnum text-xl font-extrabold text-ink-900">{task.progress}%</span>
           </div>
-          {canWork && task.status !== 'in_review' ? (
+          {canWork ? (
             <input
               type="range"
               min={0}
@@ -410,13 +424,17 @@ function TaskDrawer({ task, onClose }: { task: Task; onClose: () => void }) {
           <p className="mt-2 text-xs text-ink-500">
             {task.status === 'completed'
               ? 'Approved and closed.'
-              : task.status === 'in_review'
-                ? head
-                  ? 'Submitted as done. Approve it, or send it back with feedback.'
-                  : `Waiting for ${emp(task.assignedById)?.name ?? 'a head'} to approve.`
-                : mine
-                  ? 'Drag to update, then add a remark so your head can see where it stands.'
-                  : `${emp(task.assigneeId)?.name ?? 'The assignee'} updates this as the work moves.`}
+              : task.status === 'cancelled'
+                ? 'Cancelled. It stays here as a record.'
+                : task.status === 'on_hold'
+                  ? 'On hold, so it is not counted as due or late. Resume it to update progress.'
+                  : task.status === 'in_review'
+                    ? head
+                      ? 'Submitted as done. Approve it, or send it back with feedback.'
+                      : `Waiting for ${emp(task.assignedById)?.name ?? 'a head'} to approve.`
+                    : mine
+                      ? 'Drag to update, then add a remark so your head can see where it stands.'
+                      : `${emp(task.assigneeId)?.name ?? 'The assignee'} updates this as the work moves.`}
           </p>
         </section>
 
@@ -471,7 +489,17 @@ function TaskDrawer({ task, onClose }: { task: Task; onClose: () => void }) {
               </Button>
             </>
           )}
-          {(task.status === 'to_begin' || task.status === 'in_progress') &&
+          {task.status === 'on_hold' && (mine || head) && (
+            <Button variant="primary" icon={<Play size={15} />} onClick={resume}>
+              Resume
+            </Button>
+          )}
+          {canWork && (
+            <Button icon={<Pause size={15} />} onClick={() => move('on_hold')}>
+              Put on hold
+            </Button>
+          )}
+          {canWork &&
             mine &&
             (head ? (
               <Button variant="primary" icon={<CheckCircle2 size={15} />} onClick={complete}>
@@ -482,7 +510,7 @@ function TaskDrawer({ task, onClose }: { task: Task; onClose: () => void }) {
                 Submit for approval
               </Button>
             ))}
-          {task.status === 'completed' && head && (
+          {!isOpen(task) && head && (
             <Button icon={<RotateCcw size={15} />} onClick={reopen}>
               Reopen
             </Button>
@@ -498,7 +526,7 @@ function TaskDrawer({ task, onClose }: { task: Task; onClose: () => void }) {
 
 type StatusTab = 'all' | 'open' | TaskStatus
 
-const inTab = (t: Task, s: StatusTab) => (s === 'all' ? true : s === 'open' ? t.status !== 'completed' : t.status === s)
+const inTab = (t: Task, s: StatusTab) => (s === 'all' ? true : s === 'open' ? isOpen(t) : t.status === s)
 
 export default function Tasks() {
   const me = useCurrentUser()
@@ -515,9 +543,10 @@ export default function Tasks() {
   const [mineOnly, setMineOnly] = useState<'mine' | 'all'>(() =>
     ['who', 'status', 'due', 'assignee', 'reassign'].some((k) => params.has(k)) && params.get('who') !== 'mine' ? 'all' : 'mine',
   )
-  // The dashboard links here with `?status=` (a status tab) and `?due=today` or `?due=late`.
+  // The dashboard links here with `?status=` (a status tab) and `?due=today` or `?due=late` (the week and month spans work too).
   const [tab, setTab] = useState<StatusTab>(() => (['all', 'open', ...TASK_STATUS_ORDER] as StatusTab[]).find((s) => s === params.get('status')) ?? 'open')
-  const [due, setDue] = useState<'today' | 'late' | ''>(() => (params.get('due') === 'today' || params.get('due') === 'late' ? (params.get('due') as 'today' | 'late') : ''))
+  const [due, setDue] = useState<DueFilter>(() => readDueFilter(params.get('due')))
+  const [range, setRange] = useState<DateRange>({ from: '', to: '' })
   const [dept, setDept] = useState<Department | ''>('')
   const [assignee, setAssignee] = useState(preset)
   const [q, setQ] = useState('')
@@ -526,7 +555,7 @@ export default function Tasks() {
 
   const open = tasks.find((t) => t.id === params.get('open'))
   // One person's open tasks, to hand on together: when someone is away or has left.
-  const theirs = useMemo(() => (head && assignee ? tasks.filter((t) => t.assigneeId === assignee && t.status !== 'completed') : []), [tasks, head, assignee])
+  const theirs = useMemo(() => (head && assignee ? tasks.filter((t) => t.assigneeId === assignee && isOpen(t)) : []), [tasks, head, assignee])
   const [bulk, setBulk] = useState(() => params.get('reassign') === '1')
 
   const base = useMemo(() => {
@@ -536,10 +565,10 @@ export default function Tasks() {
         (mineOnly === 'all' || t.assigneeId === me.id) &&
         (!dept || t.department === dept) &&
         (!assignee || t.assigneeId === assignee) &&
-        (!due || (t.status !== 'completed' && (due === 'today' ? daysUntil(t.dueDate) === 0 : daysUntil(t.dueDate) < 0))) &&
+        dueMatches(t, due, range) &&
         (!term || t.title.toLowerCase().includes(term) || !!(t.clientId && clientName.get(t.clientId)?.toLowerCase().includes(term))),
     )
-  }, [tasks, clientName, mineOnly, me.id, dept, assignee, q, due])
+  }, [tasks, clientName, mineOnly, me.id, dept, assignee, q, due, range])
 
   const count = (s: StatusTab) => base.filter((t) => inTab(t, s)).length
 
@@ -650,13 +679,38 @@ export default function Tasks() {
               ))}
             </Select>
           )}
+          <Select value={due} onChange={(e) => setDue(e.target.value as DueFilter)} fit aria-label="Due date" className="max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[40%]">
+            <option value="">Due any day</option>
+            <optgroup label="Still to do">
+              <option value="late">Overdue</option>
+              <option value="today">Due today</option>
+            </optgroup>
+            <optgroup label="Due in">
+              {DUE_SPANS.map((x) => (
+                <option key={x} value={x}>
+                  {spanLabel(x)}
+                </option>
+              ))}
+              <option value="custom">Custom dates…</option>
+            </optgroup>
+          </Select>
           {due && (
-            <span className="inline-flex h-9 items-center gap-1 rounded-lg bg-brand-50 pr-1 pl-3 text-[13px] font-semibold text-brand-800 ring-1 ring-brand-200 ring-inset">
-              {due === 'today' ? 'Due today' : 'Overdue'}
-              <button type="button" onClick={() => setDue('')} aria-label="Show tasks due any day" title="Show tasks due any day" className="rounded p-1 hover:bg-brand-100">
-                <X size={13} />
-              </button>
-            </span>
+            <IconButton
+              label="Show tasks due any day"
+              onClick={() => {
+                setDue('')
+                setRange({ from: '', to: '' })
+              }}
+            >
+              <X size={16} />
+            </IconButton>
+          )}
+          {due === 'custom' && (
+            <div className="flex items-center gap-2 max-sm:w-full max-sm:gap-1.5">
+              <Input type="date" value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} aria-label="Due from" className="max-sm:min-w-0 max-sm:flex-1 max-sm:px-2" />
+              <span className="text-[13px] text-ink-500">to</span>
+              <Input type="date" value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} aria-label="Due to" className="max-sm:min-w-0 max-sm:flex-1 max-sm:px-2" />
+            </div>
           )}
           {head && mineOnly === 'all' && theirs.length > 0 && (
             <Button icon={<ArrowRightLeft size={15} />} onClick={() => setBulk(true)} className="max-sm:basis-full">
@@ -709,7 +763,7 @@ export default function Tasks() {
                         <Person emp={emp(t.assigneeId)} />
                       </Td>
                       <Td label="Due" className="text-[13px]">
-                        <Due date={t.dueDate} done={t.status === 'completed'} />
+                        <Due date={t.dueDate} done={!isRunning(t)} />
                       </Td>
                       <Td label="Progress">
                         <div className="flex w-32 max-w-full items-center gap-2">
@@ -729,7 +783,7 @@ export default function Tasks() {
             </div>
           )
         ) : (
-          <div className="scroll-thin flex gap-3 overflow-x-auto p-3 xl:grid xl:grid-cols-4">
+          <div className="scroll-thin flex gap-3 overflow-x-auto p-3">
             {TASK_STATUS_ORDER.map((s) => {
               const col = base.filter((t) => t.status === s).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
               return (
@@ -739,7 +793,7 @@ export default function Tasks() {
                   onDragLeave={() => setOver((o) => (o === s ? null : o))}
                   onDrop={(e) => drop(e, s)}
                   className={cn(
-                    'flex w-[280px] shrink-0 flex-col rounded-xl bg-ink-100/60 p-2 transition-colors xl:w-auto',
+                    'flex w-[280px] shrink-0 flex-col rounded-xl bg-ink-100/60 p-2 transition-colors xl:w-auto xl:min-w-[172px] xl:flex-1 xl:basis-0',
                     over === s && takes(s) && 'bg-brand-50 ring-2 ring-brand-300',
                     dragged && dragged.status !== s && !takes(s) && 'opacity-50',
                   )}
@@ -783,7 +837,7 @@ export default function Tasks() {
                           <div className="flex items-center justify-between gap-2">
                             <Badge tone={PRIORITIES[t.priority].tone}>{PRIORITIES[t.priority].label}</Badge>
                             <span className="text-xs">
-                              <Due date={t.dueDate} done={s === 'completed'} compact />
+                              <Due date={t.dueDate} done={!isRunning(t)} compact />
                             </span>
                           </div>
                           <p className="mt-2 line-clamp-2 leading-snug font-semibold text-ink-900">{t.title}</p>

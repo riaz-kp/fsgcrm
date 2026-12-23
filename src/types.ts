@@ -249,7 +249,7 @@ export type Department = 'gst' | 'tds' | 'it' | 'audit' | 'registration' | 'book
 
 export type Priority = 'low' | 'medium' | 'high' | 'urgent'
 
-export type TaskStatus = 'to_begin' | 'in_progress' | 'in_review' | 'completed'
+export type TaskStatus = 'to_begin' | 'in_progress' | 'on_hold' | 'in_review' | 'completed' | 'cancelled'
 
 export type Recurrence = 'monthly' | 'quarterly' | 'yearly'
 

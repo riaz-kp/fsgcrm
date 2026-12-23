@@ -10,6 +10,7 @@ import { offDayName, timing, workingHours } from '../lib/attendance'
 import { ageFrom, currentGstPeriod, daysUntil, fmtDate, periodLabel, tenure, todayISO } from '../lib/format'
 import { workEntries } from '../lib/history'
 import { ATTENDANCE, ROLES, TASK_STATUS } from '../lib/meta'
+import { isLate, isOpen, isRunning } from '../lib/taskStatus'
 import { can, canSeeProfile, useCan, useCurrentUser, useDeadlineMoves, useLookup, useStore, useVisibleTasks } from '../store'
 import type { Employee } from '../types'
 
@@ -179,8 +180,9 @@ function Work({ emp }: { emp: Employee }) {
   const today = todayISO()
 
   const tasks = visible.filter((t) => t.assigneeId === emp.id)
-  const open = tasks.filter((t) => t.status !== 'completed').sort((a, b) => a.dueDate.localeCompare(b.dueDate))
-  const overdue = open.filter((t) => daysUntil(t.dueDate) < 0).length
+  const open = tasks.filter(isOpen).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+  const next = open.find(isRunning)
+  const overdue = open.filter(isLate).length
   const review = open.filter((t) => t.status === 'in_review').length
 
   const history = useMemo(
@@ -217,10 +219,10 @@ function Work({ emp }: { emp: Employee }) {
   return (
     <>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Open tasks" value={open.length} icon={<ListTodo size={17} />} sub={open.length ? `next due ${fmtDate(open[0].dueDate)}` : 'nothing pending'} />
+        <StatCard label="Open tasks" value={open.length} icon={<ListTodo size={17} />} sub={next ? `next due ${fmtDate(next.dueDate)}` : open.length ? 'all on hold' : 'nothing pending'} />
         <StatCard label="Overdue" value={overdue} tone="amber" icon={<AlarmClock size={17} />} sub={overdue ? 'past their due date' : 'all on time'} />
         <StatCard label="Awaiting approval" value={review} tone="violet" icon={<Hourglass size={17} />} sub="submitted to a head" />
-        <StatCard label="Completed" value={tasks.length - open.length} tone="green" icon={<CheckCircle2 size={17} />} sub="tasks approved" />
+        <StatCard label="Completed" value={tasks.filter((t) => t.status === 'completed').length} tone="green" icon={<CheckCircle2 size={17} />} sub="tasks approved" />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -244,14 +246,14 @@ function Work({ emp }: { emp: Employee }) {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold text-ink-800">{t.title}</span>
                       <span className="mt-1 flex items-center gap-2">
-                        <Progress value={t.progress} tone={daysUntil(t.dueDate) < 0 ? 'red' : 'blue'} className="w-20" />
+                        <Progress value={t.progress} tone={isLate(t) ? 'red' : 'blue'} className="w-20" />
                         <span className="tnum text-xs text-ink-500">{t.progress}%</span>
                         <span className="truncate text-xs text-ink-500">{client(t.clientId)?.name ?? 'Internal'}</span>
                       </span>
                     </span>
                     <Badge tone={TASK_STATUS[t.status].tone}>{TASK_STATUS[t.status].label}</Badge>
                     <span className="text-[13px]">
-                      <Due date={t.dueDate} compact />
+                      <Due date={t.dueDate} done={!isRunning(t)} compact />
                     </span>
                   </Link>
                 </li>
@@ -296,7 +298,7 @@ export default function EmployeeDetail() {
   const me = useCurrentUser()
   const allowed = useCan()
   const employees = useStore((s) => s.employees)
-  const openTasks = useStore((s) => s.tasks.filter((t) => t.assigneeId === id && t.status !== 'completed').length)
+  const openTasks = useStore((s) => s.tasks.filter((t) => t.assigneeId === id && isOpen(t)).length)
   const [tab, setTab] = useState<Tab>('profile')
   const [editing, setEditing] = useState(false)
   const emp = employees.find((e) => e.id === id)

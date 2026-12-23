@@ -128,9 +128,11 @@ export const TASK_STATUS: Meta<TaskStatus> = {
   in_progress: { label: 'In progress', tone: 'blue' },
   in_review: { label: 'Awaiting approval', tone: 'amber' },
   completed: { label: 'Completed', tone: 'green' },
+  on_hold: { label: 'On hold', tone: 'violet' },
+  cancelled: { label: 'Cancelled', tone: 'red' },
 }
 
-export const TASK_STATUS_ORDER: TaskStatus[] = ['to_begin', 'in_progress', 'in_review', 'completed']
+export const TASK_STATUS_ORDER: TaskStatus[] = ['to_begin', 'in_progress', 'in_review', 'completed', 'on_hold', 'cancelled']
 
 export const LEAD_STATUS: Meta<LeadStatus> = {
   new: { label: 'New enquiry', tone: 'blue' },

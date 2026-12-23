@@ -133,7 +133,7 @@ still being saved asks first.
 | Screen | What it shows |
 | --- | --- |
 | Dashboard | Tasks due today and the count in each status, a today's-tasks box per person, work needing attention, GST progress, deadlines, birthday wishes, and the CEO's consultations |
-| Tasks | Heads assign work; the assignee updates a progress bar and remarks, then submits; a head approves or sends it back. Only those allowed to assign work see everyone's tasks |
+| Tasks | Heads assign work; the assignee updates a progress bar and remarks, then submits; a head approves or sends it back. Work can be put on hold (still open, but not counted as due or late) and heads can cancel it (closed, kept as a record). Filters by due date: overdue, today, a week, a month, the quarter or custom dates. Only those allowed to assign work see everyone's tasks |
 | Calendar | Statutory dates worked out from each client's scopes, plus task due dates, lead follow-ups, dates committed to customers, consultations and reminders anyone adds (once, monthly or yearly, ticked off date by date). Checkmark filters by kind and work head, with Check all / Uncheck all |
 | Consultations | The CEO's consulting schedule, with reminders the day before and on the day; an appointment can be postponed and keeps its earlier slots on record |
 | GST, TDS, Income tax, Audit, One-time | The Excel trackers as editable tables, one sidebar entry each. Every tracker filters by search, status and person, plus its own filters, and records the day the client's data came in (GST also the kind of data: bills, Tally backup, Excel or JSON). TDS counts the month's deposits paid and each deductor's months paid this year. Fee and received columns, a fee balance and a totals row show to those allowed to see fees |

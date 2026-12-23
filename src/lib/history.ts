@@ -13,6 +13,8 @@ export interface WorkEntry {
   detail: string
   status: { label: string; tone: Tone }
   done: boolean
+  /** Called off, so it is left out of the month's "done" count. */
+  cancelled?: boolean
   assigneeId?: string
   clientId?: string
   /** Who the work is for: the client, or the party of a one-time job taken before they became one. Empty for internal tasks. */
@@ -163,6 +165,7 @@ export function workEntries(src: Sources, clients: Client[]): WorkEntry[] {
       detail: `Task · due ${fmtDate(t.dueDate)}`,
       status: TASK_STATUS[t.status],
       done: t.status === 'completed',
+      cancelled: t.status === 'cancelled',
       assigneeId: t.assigneeId,
       clientId: t.clientId,
       party: party(t.clientId),

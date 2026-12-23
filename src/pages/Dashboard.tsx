@@ -6,6 +6,7 @@ import { Avatar, Badge, Button, Card, CardHeader, Empty, Progress, TONE_BAR } fr
 import { statutoryDeadlines } from '../lib/deadlines'
 import { addDays, cn, currentGstPeriod, daysUntil, fmtDate, fmtWeekday, fmtTime, greeting, inr, longToday, periodLabel, todayISO } from '../lib/format'
 import { DEPARTMENTS, LEAD_STATUS, LEAD_STATUS_ORDER, PRIORITIES, TASK_STATUS, TASK_STATUS_ORDER, TRACKERS } from '../lib/meta'
+import { isLate, isOpen, isRunning } from '../lib/taskStatus'
 import { birthdayOf, can, consultants, useCurrentUser, useMyConsultations, useDeadlineMoves, useLookup, useStore, useVisibleTasks } from '../store'
 import type { Task } from '../types'
 
@@ -68,10 +69,11 @@ function WorkQueue() {
   const { emp, client } = useLookup()
 
   const { approvals, queue } = useMemo(() => {
-    const open = tasks.filter((t) => t.status !== 'completed')
+    // Work on hold needs nobody's attention until it is taken up again.
+    const running = tasks.filter(isRunning)
     return {
-      approvals: head ? open.filter((t) => t.status === 'in_review') : [],
-      queue: open
+      approvals: head ? running.filter((t) => t.status === 'in_review') : [],
+      queue: running
         .filter((t) => (head ? t.status !== 'in_review' && daysUntil(t.dueDate) <= 7 : t.assigneeId === me.id))
         .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
         .slice(0, 7),
@@ -136,7 +138,7 @@ function WorkQueue() {
 /** Due today and the count in each status, for the tasks this person can see. Each opens those tasks. */
 function TodayStrip() {
   const tasks = useVisibleTasks()
-  const dueToday = tasks.filter((t) => t.status !== 'completed' && daysUntil(t.dueDate) === 0).length
+  const dueToday = tasks.filter((t) => isRunning(t) && daysUntil(t.dueDate) === 0).length
   const tiles = [
     { label: 'Due today', value: dueToday, dot: 'bg-rose-500', strong: true, to: '/tasks?due=today' },
     ...TASK_STATUS_ORDER.map((s) => ({
@@ -148,9 +150,9 @@ function TodayStrip() {
     })),
   ]
   return (
-    <div className="mt-3 grid grid-cols-2 overflow-hidden rounded-xl bg-white shadow-card ring-1 ring-ink-200/80 sm:grid-cols-5 sm:divide-x sm:divide-ink-100">
+    <div className="mt-3 grid grid-cols-2 overflow-hidden rounded-xl bg-white shadow-card ring-1 ring-ink-200/80 sm:grid-cols-4 xl:grid-cols-7 xl:divide-x xl:divide-ink-100">
       {tiles.map((t) => (
-        <Link key={t.label} to={t.to} className={cn('px-4 py-3 transition-colors hover:bg-ink-50', t.strong && 'col-span-2 bg-brand-50/60 hover:bg-brand-50 sm:col-span-1')}>
+        <Link key={t.label} to={t.to} className={cn('px-4 py-3 transition-colors hover:bg-ink-50', t.strong && 'col-span-2 bg-brand-50/60 hover:bg-brand-50 xl:col-span-1')}>
           <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-500">
             <span className={cn('size-2 rounded-full', t.dot)} />
             {t.label}
@@ -171,7 +173,7 @@ function TodayTasks() {
   const { client } = useLookup()
 
   const boxes = useMemo(() => {
-    const due = tasks.filter((t) => t.status !== 'completed' && daysUntil(t.dueDate) <= 0)
+    const due = tasks.filter((t) => isRunning(t) && daysUntil(t.dueDate) <= 0)
     // Someone made inactive still shows while work is left with them, so it can be handed on.
     const people = head ? employees.filter((e) => e.active || due.some((t) => t.assigneeId === e.id)) : employees.filter((e) => e.id === me.id)
     return people
@@ -336,8 +338,8 @@ function Workload() {
   const tasks = useStore((s) => s.tasks)
   const rows = useMemo(() => {
     const list = employees.flatMap((e) => {
-      const open = tasks.filter((t) => t.assigneeId === e.id && t.status !== 'completed')
-      return e.active || open.length ? [{ e, open: open.length, overdue: open.filter((t) => daysUntil(t.dueDate) < 0).length }] : []
+      const open = tasks.filter((t) => t.assigneeId === e.id && isOpen(t))
+      return e.active || open.length ? [{ e, open: open.length, overdue: open.filter(isLate).length }] : []
     })
     return list.sort((a, b) => b.open - a.open)
   }, [employees, tasks])
@@ -415,8 +417,8 @@ export default function Dashboard() {
   const myConsults = can(me, 'consultations') && consultants(employees).some((e) => e.id === me.id)
 
   const active = clients.filter((c) => c.active).length
-  const scoped = tasks.filter((t) => t.status !== 'completed')
-  const overdue = scoped.filter((t) => daysUntil(t.dueDate) < 0).length
+  const scoped = tasks.filter(isOpen)
+  const overdue = scoped.filter(isLate).length
   const inReview = tasks.filter((t) => t.status === 'in_review').length
   const openLeads = leads.filter((l) => l.status === 'new' || l.status === 'followup').length
   // What clients owe: every charge in their ledger minus every payment.

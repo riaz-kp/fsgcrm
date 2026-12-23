@@ -85,7 +85,7 @@ export default function WorkHistory({ entries, by, hint, recent, className }: { 
                 <header className="flex flex-wrap items-baseline justify-between gap-x-3 bg-ink-50/70 px-5 py-1.5">
                   <h3 className="text-[13px] font-bold text-ink-800">{periodLabel(m)}</h3>
                   <p className="text-xs text-ink-500">
-                    {list.filter((e) => e.done).length} of {list.length} done · {by === 'person' ? others.join(', ') : `${others.length} ${others.length === 1 ? 'client' : 'clients'}`}
+                    {list.filter((e) => e.done).length} of {list.filter((e) => !e.cancelled).length} done · {by === 'person' ? others.join(', ') : `${others.length} ${others.length === 1 ? 'client' : 'clients'}`}
                   </p>
                 </header>
                 <ul className="divide-y divide-ink-100">

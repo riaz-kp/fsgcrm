@@ -1,5 +1,6 @@
 import type { AuditFiling, Client, Department, Employee, GstFiling, ItFiling, ScopeDef, ServiceJob, ServiceKind, Task, TdsFiling } from '../types'
 import { addDays, financialYear, shiftPeriod, todayISO } from './format'
+import { isOpen } from './taskStatus'
 
 /**
  * The rows a client's scopes of work call for in the GST, TDS, income tax, audit and one-time trackers. Every active
@@ -137,7 +138,7 @@ export function missingTrackerRows(src: Sources, today = todayISO()): NewRows {
     const { department, duty } = WORK[work]
     const task = latest(
       tasksOf(clientId).filter((t) => t.department === department && active.has(t.assigneeId)),
-      (t) => `${t.status === 'completed' ? 0 : 1}${t.createdAt}`,
+      (t) => `${isOpen(t) ? 1 : 0}${t.createdAt}`,
     )
     if (task) return task.assigneeId
     const doers = src.employees.filter((e) => e.active && e.responsibilities.some((r) => r.toLowerCase().includes(duty)))

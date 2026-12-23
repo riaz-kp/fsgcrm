@@ -44,9 +44,10 @@ import { DSC_NOTICE_DAYS, dscState } from '../lib/dsc'
 import { associatesOf } from '../lib/exports'
 import { statutoryDeadlines } from '../lib/deadlines'
 import { workEntries } from '../lib/history'
-import { addDays, cn, currentGstPeriod, daysUntil, fileSize, fmtDate, inr, linkLabel, linkSite, periodLabel, todayISO, uid, webLink } from '../lib/format'
+import { addDays, cn, currentGstPeriod, fileSize, fmtDate, inr, linkLabel, linkSite, periodLabel, todayISO, uid, webLink } from '../lib/format'
 import { MAX_FILE_MB, openClientFile, removeClientFile, uploadClientFile } from '../lib/files'
 import { CATEGORY_TONE, DEPARTMENTS, DOC_KINDS, GST_DATA_TYPES, GST_STATUS, PAYMENT_MODES, PORTALS, SIMPLE_STATUS, TASK_STATUS } from '../lib/meta'
+import { isLate, isOpen, isRunning } from '../lib/taskStatus'
 import { LIVE } from '../lib/supabase'
 import { useCan, useCurrentUser, useDeadlineMoves, useLookup, useScopes, useStore, useVisibleTasks } from '../store'
 import type { Clarification, Client, ClientDoc, Credential, DocKind, Dsc, PaymentMode, Portal, Recording, ScopeKey } from '../types'
@@ -968,7 +969,7 @@ function Work({ client, onMessage }: { client: Client; onMessage: () => void }) 
       </Card>
 
       <Card>
-        <CardHeader title="Tasks" hint={`${mine.filter((x) => x.status !== 'completed').length} open`} />
+        <CardHeader title="Tasks" hint={`${mine.filter(isOpen).length} open`} />
         {mine.length === 0 ? (
           <p className="px-5 pb-5 text-[13px] text-ink-500">No tasks have been assigned for this client.</p>
         ) : (
@@ -979,13 +980,13 @@ function Work({ client, onMessage }: { client: Client; onMessage: () => void }) 
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-ink-800">{x.title}</span>
                     <span className="mt-1 flex items-center gap-2">
-                      <Progress value={x.progress} tone={x.status === 'completed' ? 'green' : daysUntil(x.dueDate) < 0 ? 'red' : 'blue'} className="w-20" />
+                      <Progress value={x.progress} tone={x.status === 'completed' ? 'green' : !isRunning(x) ? 'neutral' : isLate(x) ? 'red' : 'blue'} className="w-20" />
                       <span className="tnum text-xs text-ink-500">{x.progress}%</span>
                       <Badge tone={TASK_STATUS[x.status].tone}>{TASK_STATUS[x.status].label}</Badge>
                     </span>
                   </span>
                   <span className="text-[13px]">
-                    <Due date={x.dueDate} done={x.status === 'completed'} compact />
+                    <Due date={x.dueDate} done={!isRunning(x)} compact />
                   </span>
                   <Person emp={emp(x.assigneeId)} size={24} />
                 </Link>

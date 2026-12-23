@@ -6,6 +6,7 @@ import { ALARM_OPTIONS, alarmLabel, askToNotify } from '../lib/alarms'
 import { statutoryDeadlines } from '../lib/deadlines'
 import { addDays, cn, daysUntil, fmtDate, fmtTime, parseISO, periodLabel, relDue, shiftPeriod, toISO, todayISO } from '../lib/format'
 import { DEPARTMENTS, type Tone } from '../lib/meta'
+import { isRunning } from '../lib/taskStatus'
 import { useStoredState } from '../lib/useStoredState'
 import { can, consultants, consultationPeople, pickable, useCurrentUser, useDeadlineMoves, useReminderOccurrences, useStore } from '../store'
 import type { Department, Reminder, ReminderRepeat } from '../types'
@@ -106,7 +107,7 @@ function useEvents(from: string, to: string): CalEvent[] {
         out.push({ id: `${d.id}-cut`, date: d.internalDate, title: `${d.title} cut-off`, sub: `Finish a day early · ${n} clients`, tone, kind: 'Staff cut-off', to, dept: d.dept })
     }
     for (const t of tasks) {
-      if (t.status === 'completed' || !within(t.dueDate) || !(head || t.assigneeId === me.id)) continue
+      if (!isRunning(t) || !within(t.dueDate) || !(head || t.assigneeId === me.id)) continue
       out.push({
         id: t.id,
         date: t.dueDate,

@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { ageFrom, cn, todayISO } from '../lib/format'
 import { BLOOD_GROUPS, ROLES, options } from '../lib/meta'
 import { LIVE } from '../lib/supabase'
+import { isOpen } from '../lib/taskStatus'
 import { isHead, managesLogins, pickable, useCan, useCurrentUser, useStore } from '../store'
 import type { BloodGroup, Employee, FamilyDetails, Role } from '../types'
 import { Avatar, Button, Field, Input, Modal, Select, Switch, Textarea } from './ui'
@@ -52,7 +53,7 @@ export default function EmployeeForm({ employee, onClose }: { employee?: Employe
   const topRoleLocked = !mayGiveTopRoles && !!employee && TOP_ROLES.includes(employee.role)
   // Nobody makes themselves inactive: they could no longer sign in to undo it.
   const self = employee?.id === me.id
-  const openTasks = useStore((s) => (employee ? s.tasks.filter((t) => t.assigneeId === employee.id && t.status !== 'completed').length : 0))
+  const openTasks = useStore((s) => (employee ? s.tasks.filter((t) => t.assigneeId === employee.id && isOpen(t)).length : 0))
   const file = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
   const [f, setF] = useState({

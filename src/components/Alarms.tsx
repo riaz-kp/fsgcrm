@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { at, chime, markRung, notifyHere, primeSound, readRung, setSoundOn, soundOn, soundReady, startRinging, stopRinging } from '../lib/alarms'
 import { addDays, cn, fmtDate, fmtTime, todayISO } from '../lib/format'
+import { isOpen } from '../lib/taskStatus'
 import { consultationPeople, useCurrentUser, useReminderOccurrences, useStore } from '../store'
 
 /**
@@ -136,7 +137,7 @@ function useArrivals(onNew: (pops: Pop[]) => void) {
   useEffect(() => {
     const now: Map<string, Pop> = new Map()
     for (const t of tasks) {
-      if (t.status === 'completed') continue
+      if (!isOpen(t)) continue
       const about = [client(t.clientId), `due ${fmtDate(t.dueDate)}`].filter(Boolean).join(' · ')
       if (t.assigneeId === me.id && t.assignedById !== me.id)
         now.set(`a:${t.id}`, {

@@ -48,6 +48,7 @@ import { statutoryDeadlines } from '../lib/deadlines'
 import { chime, setSoundOn, soundOn } from '../lib/alarms'
 import { dscsDue, looksAfterDscs } from '../lib/dsc'
 import { addDays, cn, daysUntil, fmtDate, fmtTime, relDue, todayISO } from '../lib/format'
+import { isOpen, isRunning } from '../lib/taskStatus'
 import { install, installsFromShareMenu, useInstall } from '../lib/install'
 import { allowHelp, disablePush, enablePush, testPush, usePushInApp, usePushState } from '../lib/push'
 import { setTheme, useTheme, type ThemePick } from '../lib/theme'
@@ -525,7 +526,7 @@ function Reminders() {
     }
 
     for (const t of tasks) {
-      if (t.status === 'completed') continue
+      if (!isRunning(t)) continue
       const mine = t.assigneeId === me.id
       if (head && t.status === 'in_review' && t.assignedById === me.id)
         out.push({ key: `a-${t.id}`, title: `Approve: ${t.title}`, sub: 'Submitted for your approval', when: today, urgent: true, to: `/tasks?open=${t.id}` })
@@ -705,7 +706,7 @@ export default function Layout() {
   const leads = useStore((s) => s.leads)
   const consultations = useMyConsultations()
 
-  const openTasks = tasks.filter((t) => t.status !== 'completed').length
+  const openTasks = tasks.filter(isOpen).length
   const consultsToday = consultations.filter((c) => c.status === 'scheduled' && c.date === todayISO()).length
   const openLeads = leads.filter((l) => l.status === 'new' || l.status === 'followup').length
   const closeNav = () => setNavOpen(false)

@@ -626,6 +626,12 @@ function tasks(today: string, cs: Client[]): Task[] {
     t('Call back new enquiries from this week', undefined, 'general', E.shani, E.praveen, 'medium', 'in_progress', 35, 0),
     t('Send fee reminder to clients with balance over ₹5,000', undefined, 'general', E.shani, E.praveen, 'low', 'to_begin', 0, 4),
     t('E-way bill portal — reset password', 'Kerala Timber Mart', 'gst', E.hari, E.anna, 'low', 'completed', 100, -3),
+    t('GST amendment — add second godown', 'Coastal Cashew', 'registration', E.henna, E.anna, 'medium', 'on_hold', 40, -1, {
+      remarks: [remark(E.henna, d(-2), 'Put on hold. Waiting for the client to sign the new rent agreement.')],
+    }),
+    t('ISO 9001 renewal — collect documents', 'Orbit Logistics', 'registration', E.afna, E.praveen, 'low', 'cancelled', 10, -4, {
+      remarks: [remark(E.praveen, d(-3), 'Cancelled. Client is renewing through their own consultant.')],
+    }),
   ]
 }
 

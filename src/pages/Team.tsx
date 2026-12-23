@@ -4,8 +4,9 @@ import { Link } from 'react-router-dom'
 import EmployeeForm from '../components/EmployeeForm'
 import { Avatar, Badge, Button, Card, IconButton, PageHeader, Progress } from '../components/ui'
 import { workingHours } from '../lib/attendance'
-import { cn, daysToBirthday, daysUntil, fmtDate, telHref, tenure } from '../lib/format'
+import { cn, daysToBirthday, fmtDate, telHref, tenure } from '../lib/format'
 import { ROLES } from '../lib/meta'
+import { isLate, isOpen } from '../lib/taskStatus'
 import { birthdayOf, canSeeProfile, isHead, useCan, useCurrentUser, useStore } from '../store'
 import type { Employee } from '../types'
 
@@ -150,9 +151,9 @@ export default function Team() {
       const s = map.get(t.assigneeId)
       if (!s) continue
       if (t.status === 'completed') s.done++
-      else {
+      else if (isOpen(t)) {
         s.open++
-        if (daysUntil(t.dueDate) < 0) s.overdue++
+        if (isLate(t)) s.overdue++
         if (t.status === 'in_review') s.review++
       }
     }
