@@ -783,6 +783,7 @@ export default function Tasks() {
             </div>
           )
         ) : (
+          // On a wide screen four columns fit with the edge of On hold showing (5rem, enough for its name), so it is clear the board scrolls.
           <div className="scroll-thin flex gap-3 overflow-x-auto p-3">
             {TASK_STATUS_ORDER.map((s) => {
               const col = base.filter((t) => t.status === s).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
@@ -793,7 +794,7 @@ export default function Tasks() {
                   onDragLeave={() => setOver((o) => (o === s ? null : o))}
                   onDrop={(e) => drop(e, s)}
                   className={cn(
-                    'flex w-[280px] shrink-0 flex-col rounded-xl bg-ink-100/60 p-2 transition-colors xl:w-auto xl:min-w-[172px] xl:flex-1 xl:basis-0',
+                    'flex w-[280px] shrink-0 flex-col rounded-xl bg-ink-100/60 p-2 transition-colors xl:w-[calc((100%-8rem)/4)]',
                     over === s && takes(s) && 'bg-brand-50 ring-2 ring-brand-300',
                     dragged && dragged.status !== s && !takes(s) && 'opacity-50',
                   )}
